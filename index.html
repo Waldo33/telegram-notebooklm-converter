@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Конвертируйте экспорт чата Telegram в файлы для загрузки в Google NotebookLM">
+    <meta name="theme-color" content="#3b82f6">
+    <link rel="manifest" href="manifest.json">
+    <title>Telegram → NotebookLM | Конвертер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0a0a0a;
+            --surface: #1a1a1a;
+            --border: #2a2a2a;
+            --text: #e5e5e5;
+            --text-muted: #888;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 1rem;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .accent { color: var(--accent); }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .code-tag {
+            padding: 0.125rem 0.5rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+        }
+
+        .card {
+            background: rgba(26, 26, 26, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .dropzone {
+            position: relative;
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 1.5rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 1.25rem;
+        }
+
+        .dropzone:hover {
+            border-color: var(--accent);
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .dropzone.dragover {
+            border-color: var(--accent);
+            background: rgba(59, 130, 246, 0.1);
+            transform: scale(1.02);
+        }
+
+        .dropzone input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .settings {
+            margin-bottom: 1.25rem;
+        }
+
+        .settings-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        select, input {
+            padding: 0.5rem 0.75rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .checkbox-label:hover {
+            color: var(--accent);
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .button-secondary {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .button-secondary:hover:not(:disabled) {
+            background: var(--border);
+            border-color: var(--accent);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .button-group button {
+            flex: 1;
+        }
+
+        .install-prompt {
+            display: none;
+            padding: 0.75rem;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid var(--accent);
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .install-prompt.show {
+            display: flex;
+        }
+
+        .install-prompt button {
+            width: auto;
+            padding: 0.5rem 1rem;
+            font-size: 0.75rem;
+        }
+
+        .progress {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: var(--surface);
+            border-radius: 8px;
+        }
+
+        .progress.show {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.3s;
+        }
+
+        .progress-text {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 1rem;
+        }
+
+        footer p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .error {
+            padding: 1rem;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--error);
+            border-radius: 8px;
+            color: var(--error);
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .filename {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            background: var(--surface);
+            border-radius: 6px;
+            margin-top: 1rem;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>
+                Telegram <span class="accent">→</span> NotebookLM
+            </h1>
+            <p class="subtitle">
+                Конвертируйте экспорт чата в <span class="code-tag">.md</span> файлы для Google NotebookLM
+            </p>
+        </header>
+
+        <main class="card">
+            <div class="install-prompt" id="installPrompt">
+                <div>
+                    <strong>💡 Установить приложение?</strong>
+                    <p style="margin-top: 0.25rem; font-size: 0.875rem; color: var(--text-muted);">
+                        Работайте офлайн и быстрее запускайте приложение
+                    </p>
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button id="installBtn" class="button-secondary">Установить</button>
+                    <button id="dismissInstall" class="button-secondary">Позже</button>
+                </div>
+            </div>
+
+            <div class="dropzone" id="dropzone">
+                <input type="file" id="fileInput" accept=".json">
+                <div class="icon">📁</div>
+                <p style="font-size: 0.875rem;"><strong><span class="code-tag">result.json</span></strong> или выберите файл</p>
+                <div id="selectedFile"></div>
+            </div>
+
+            <div class="settings">
+                <div class="settings-title">
+                    <span>⚙️</span>
+                    <span>Настройки</span>
+                </div>
+
+                <div class="grid">
+                    <div class="form-group">
+                        <label>Слов в файле</label>
+                        <select id="wordsPerFile">
+                            <option value="50000" selected>50 000</option>
+                            <option value="100000">100 000</option>
+                            <option value="150000">150 000</option>
+                            <option value="200000">200 000</option>
+                            <option value="250000">250 000</option>
+                            <option value="300000">300 000</option>
+                            <option value="350000">350 000</option>
+                            <option value="400000">400 000</option>
+                            <option value="450000">450 000</option>
+                            <option value="500000">500 000</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Формат даты</label>
+                        <select id="dateFormat">
+                            <option value="DD.MM.YYYY" selected>14.02.2020</option>
+                            <option value="YYYY-MM-DD">2020-02-14</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="checkbox-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="includeDateTime" checked>
+                        <span>Дата и время</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="includeAuthor" checked>
+                        <span>Имя автора</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="includeReactions" checked>
+                        <span>Реакции</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="includePolls" checked>
+                        <span>Опросы</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="includeForwarded" checked>
+                        <span>Пересланные</span>
+                    </label>
+                </div>
+            </div>
+
+            <button id="convertBtn" disabled>
+                <span>⚡</span>
+                <span>Конвертировать</span>
+            </button>
+
+            <div class="button-group">
+                <button id="openNotebookBtn" class="button-secondary" type="button">
+                    <span>📓</span>
+                    <span>Открыть NotebookLM</span>
+                </button>
+            </div>
+
+            <div class="progress" id="progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-text" id="progressText"></div>
+            </div>
+
+            <div class="error" id="error"></div>
+        </main>
+
+        <footer>
+            <p>🔒 Все данные обрабатываются локально</p>
+        </footer>
+    </div>
+
+    <script src="converter.js"></script>
+</body>
+</html>
+
